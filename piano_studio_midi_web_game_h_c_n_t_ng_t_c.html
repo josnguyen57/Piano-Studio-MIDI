@@ -1,0 +1,2474 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Piano Studio MIDI - Học Đàn Tương Tác</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #070b14;
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Bố cục Piano Keyboard ở đáy màn hình - Cố định chiều cao, không bao giờ co về 0 */
+        #piano-dock {
+            flex-shrink: 0;
+            height: 195px;
+            min-height: 185px;
+            max-height: 215px;
+            background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+            border-top: 2px solid #1e293b;
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.75);
+            position: relative;
+            z-index: 30;
+            padding: 6px 8px 8px 8px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #piano-keys-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #020617;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.8);
+        }
+
+        /* Phím trắng 3D */
+        .white-key {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 82%, #cbd5e1 100%);
+            border: 1px solid #64748b;
+            border-top: none;
+            border-radius: 0 0 7px 7px;
+            box-shadow: inset 0 -5px 0 #94a3b8, 0 3px 6px rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+            transition: transform 0.04s ease, background 0.06s ease, box-shadow 0.06s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 7px;
+            z-index: 1;
+        }
+        .white-key:hover {
+            background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 90%, #cbd5e1 100%);
+        }
+        .white-key.active {
+            transform: translateY(3px);
+            background: linear-gradient(180deg, #67e8f9 0%, #06b6d4 85%, #0891b2 100%) !important;
+            box-shadow: inset 0 -2px 0 #155e75, 0 0 20px rgba(6, 182, 212, 0.85) !important;
+            border-color: #22d3ee;
+        }
+        .white-key.hint {
+            background: linear-gradient(180deg, #fef08a 0%, #f59e0b 88%, #d97706 100%) !important;
+            box-shadow: inset 0 -4px 0 #b45309, 0 0 18px rgba(245, 158, 11, 0.8) !important;
+        }
+        .white-key.wrong {
+            background: linear-gradient(180deg, #fda4af 0%, #f43f5e 88%, #be123c 100%) !important;
+            box-shadow: 0 0 18px rgba(244, 63, 94, 0.85) !important;
+        }
+        .white-key .key-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: #475569;
+            pointer-events: none;
+            line-height: 1.1;
+        }
+        .white-key .pc-key-hint {
+            font-size: 9px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-top: 1px;
+            pointer-events: none;
+        }
+        .white-key.active .key-label,
+        .white-key.hint .key-label {
+            color: #082f49;
+        }
+
+        /* Phím đen 3D */
+        .black-key {
+            position: absolute;
+            top: 0;
+            height: 61%;
+            background: linear-gradient(180deg, #334155 0%, #1e293b 20%, #0f172a 88%, #020617 100%);
+            border: 1px solid #020617;
+            border-top: none;
+            border-radius: 0 0 5px 5px;
+            box-shadow: inset 0 -4px 2px rgba(255,255,255,0.12), inset 2px 0 3px rgba(255,255,255,0.08), 0 5px 8px rgba(0, 0, 0, 0.75);
+            cursor: pointer;
+            transition: transform 0.04s ease, background 0.06s ease, box-shadow 0.06s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 6px;
+            z-index: 2;
+        }
+        .black-key:hover {
+            background: linear-gradient(180deg, #475569 0%, #1e293b 88%, #0f172a 100%);
+        }
+        .black-key.active {
+            transform: translateY(3px);
+            background: linear-gradient(180deg, #f472b6 0%, #db2777 85%, #9d174d 100%) !important;
+            box-shadow: inset 0 -2px 2px rgba(255,255,255,0.3), 0 0 20px rgba(236, 72, 153, 0.9) !important;
+            border-color: #f472b6;
+        }
+        .black-key.hint {
+            background: linear-gradient(180deg, #fcd34d 0%, #d97706 88%, #92400e 100%) !important;
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.9) !important;
+        }
+        .black-key.wrong {
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 88%, #881337 100%) !important;
+        }
+        .black-key .key-label {
+            font-size: 8.5px;
+            font-weight: 700;
+            color: #cbd5e1;
+            pointer-events: none;
+        }
+        .black-key.active .key-label,
+        .black-key.hint .key-label {
+            color: #ffffff;
+        }
+
+        /* Thanh cuộn tinh gọn cho khu vực trên */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. HEADER ĐIỀU KHIỂN GỌN GÀNG -->
+    <header class="flex-shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 py-2 z-20">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Logo & Trạng thái kết nối MIDI -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 text-lg">
+                    🎹
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300 bg-clip-text text-transparent">
+                            PIANO STUDIO MIDI
+                        </h1>
+                        <span id="midi-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <span id="midi-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span id="midi-status-text">Chưa kết nối đàn MIDI</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bộ điều khiển Thiết bị MIDI, Âm sắc, Số phím & Loa -->
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <!-- Chọn thiết bị MIDI Input -->
+                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
+                    <select id="midi-device-select" title="Chọn thiết bị Bluetooth/USB MIDI" class="bg-transparent text-xs text-slate-200 focus:outline-none max-w-[140px] sm:max-w-[180px]">
+                        <option value="">-- Đang dò MIDI --</option>
+                    </select>
+                    <button id="btn-refresh-midi" title="Làm mới danh sách thiết bị MIDI" class="ml-1.5 px-1.5 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-cyan-300 text-xs font-bold transition">
+                        ↻
+                    </button>
+                </div>
+
+                <!-- Hướng dẫn Bluetooth -->
+                <button id="btn-bt-guide" class="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 text-xs font-semibold transition flex items-center gap-1">
+                    <span>📡</span> <span class="hidden md:inline">Kết nối Bluetooth</span>
+                </button>
+
+                <!-- Chọn âm sắc đàn -->
+                <select id="voice-select" title="Âm sắc phát trên trình duyệt" class="bg-slate-800 border border-slate-700 text-cyan-200 text-xs font-medium px-2.5 py-1.5 rounded-xl focus:outline-none">
+                    <option value="grand">🎹 Grand Piano</option>
+                    <option value="epiano">⚡ Electric Piano</option>
+                    <option value="musicbox">🎵 Music Box</option>
+                    <option value="synth">🌌 Synth Pad</option>
+                </select>
+
+                <!-- Chọn số phím hiển thị -->
+                <select id="key-range-select" title="Số lượng phím đàn hiển thị" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-xl focus:outline-none">
+                    <option value="36" selected>36 Phím (C3–B5)</option>
+                    <option value="61">61 Phím (C2–C7)</option>
+                    <option value="88">88 Phím (A0–C8)</option>
+                </select>
+
+                <!-- Bật/Tắt nhãn tên nốt trên phím -->
+                <button id="btn-toggle-labels" title="Hiện/Ẩn tên nốt trên phím đàn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-semibold transition">
+                    🏷️ Tên Nốt: BẬT
+                </button>
+
+                <!-- Bật/Tắt âm thanh web -->
+                <button id="btn-toggle-audio" title="Tắt tiếng web nếu đàn thật đã có loa ngoài" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+                    🔊 Tiếng Web: BẬT
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. THANH TAB CHUYỂN 4 CHẾ ĐỘ HỌC ĐÀN -->
+    <nav class="flex-shrink-0 bg-slate-950 border-b border-slate-800/80 px-3 py-1.5 z-20">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button data-tab="falling" class="mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-cyan-600 text-white shadow-md shadow-cyan-600/25 transition">
+                    🎮 1. Hứng Nốt Rơi
+                </button>
+                <button data-tab="sight" class="mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition">
+                    🎼 2. Đọc Khuông Nhạc
+                </button>
+                <button data-tab="chords" class="mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition">
+                    🎹 3. Hợp Âm & Âm Giai
+                </button>
+                <button data-tab="free" class="mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition">
+                    🎧 4. Chơi Tự Do & Thu Âm
+                </button>
+            </div>
+
+            <!-- Bảng điểm & Combo trực tiếp -->
+            <div class="flex items-center gap-3 bg-slate-900/90 border border-slate-800 px-3 py-1 rounded-xl text-xs">
+                <div>
+                    <span class="text-slate-400">Điểm:</span>
+                    <span id="hud-score" class="font-mono-tech font-bold text-cyan-300 ml-1">0</span>
+                </div>
+                <div class="w-px h-3.5 bg-slate-700"></div>
+                <div>
+                    <span class="text-slate-400">Combo:</span>
+                    <span id="hud-combo" class="font-mono-tech font-bold text-amber-300 ml-1">0x</span>
+                </div>
+                <div class="w-px h-3.5 bg-slate-700"></div>
+                <div>
+                    <span class="text-slate-400">Chính xác:</span>
+                    <span id="hud-acc" class="font-mono-tech font-bold text-emerald-300 ml-1">100%</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 3. KHU VỰC NỘI DUNG CHÍNH (TỰ CO GIÃN ĐỂ NHƯỜNG CHỖ CHO ĐÀN PIANO Ở DƯỚI) -->
+    <main class="flex-1 min-h-0 relative flex flex-col bg-[#060913] overflow-hidden">
+
+        <!-- ==================== TAB 1: HỨNG NỐT RƠI (SYNTHESIA) ==================== -->
+        <section id="view-falling" class="tab-view flex-1 min-h-0 flex flex-col">
+            <!-- Thanh công cụ chọn bài hát & tùy chọn chơi -->
+            <div class="flex-shrink-0 bg-slate-900/70 border-b border-slate-800/80 px-3 py-2 flex flex-col gap-2">
+                <!-- Hàng 1: Bộ lọc thể loại, Dropdown bài hát, Nút Nhập Bài -->
+                <div class="max-w-[1600px] w-full mx-auto flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div id="category-filters" class="flex flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+                            <button data-cat="all" class="cat-btn px-2 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition">Tất cả</button>
+                            <button data-cat="vpop" class="cat-btn px-2 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">🔥 V-Pop Hot</button>
+                            <button data-cat="tiktok" class="cat-btn px-2 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">🎵 TikTok Trend</button>
+                            <button data-cat="ballad" class="cat-btn px-2 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">🎬 Quốc Tế & Ballad</button>
+                            <button data-cat="custom" class="cat-btn px-2 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">⭐ Nhạc Của Tôi</button>
+                        </div>
+
+                        <select id="song-select" class="bg-slate-800 border border-cyan-500/40 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl px-3 py-1.5 focus:outline-none max-w-[270px] sm:max-w-sm">
+                        </select>
+
+                        <button id="btn-open-import" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600/30 to-purple-600/30 hover:from-fuchsia-600/50 hover:to-purple-600/50 border border-fuchsia-500/50 text-fuchsia-200 text-xs font-bold transition flex items-center gap-1">
+                            <span>➕</span> <span>Nhập Bài / File .MID</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="btn-demo-play" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold transition flex items-center gap-1">
+                            <span>🎧</span> <span id="demo-text">Nghe Mẫu: TẮT</span>
+                        </button>
+                        <button id="btn-loop-toggle" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition flex items-center gap-1">
+                            <span>🔁</span> <span id="loop-text">Lặp: TẮT</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hàng 2: Chế độ Tập Luyện vs Theo Nhịp, Tay chơi, Tốc độ & Nút Bắt đầu -->
+                <div class="max-w-[1600px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+                            <button id="btn-submode-wait" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition">
+                                ⏳ Tập Luyện (Chờ Bấm Đúng)
+                            </button>
+                            <button id="btn-submode-rhythm" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+                                ⚡ Theo Nhịp (Tính Điểm)
+                            </button>
+                        </div>
+
+                        <select id="hand-select" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-2.5 py-1.5 focus:outline-none">
+                            <option value="both">👐 Cả 2 tay (Giai điệu + Bass)</option>
+                            <option value="right">✋ Chỉ tay phải (Giai điệu)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-2 bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-700">
+                            <span class="text-xs text-slate-400">Tốc độ:</span>
+                            <input id="tempo-slider" type="range" min="50" max="125" value="100" step="5" class="w-20 accent-cyan-400 cursor-pointer">
+                            <span id="tempo-val" class="font-mono-tech text-xs font-bold text-cyan-300 w-9">100%</span>
+                        </div>
+
+                        <button id="btn-start-song" class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-cyan-500/20 transition active:scale-95 flex items-center gap-1.5">
+                            <span id="btn-start-icon">▶</span> <span id="btn-start-label">Bắt đầu</span>
+                        </button>
+                        <button id="btn-reset-song" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition">
+                            ↺ Làm lại
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas hiệu ứng Nốt Rơi thẳng hàng tuyệt đối với từng phím đàn bên dưới -->
+            <div id="falling-canvas-wrapper" class="flex-1 min-h-0 relative w-full overflow-hidden">
+                <canvas id="falling-canvas" class="block w-full h-full"></canvas>
+
+                <!-- Banner nhắc nhở khi đang ở chế độ Chờ Bấm Đúng -->
+                <div id="wait-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-amber-500/20 border border-amber-400/60 backdrop-blur-md text-amber-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-lg pointer-events-none flex items-center gap-2">
+                    <span>⏳</span>
+                    <span id="wait-banner-text">Hãy bấm phím màu vàng trên đàn để tiếp tục...</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: LUYỆN ĐỌC KHUÔNG NHẠC ==================== -->
+        <section id="view-sight" class="tab-view hidden flex-1 min-h-0 flex flex-col items-center justify-center p-4 overflow-y-auto">
+            <div class="max-w-3xl w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col items-center gap-4">
+                <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">🎼 Luyện Thị Tấu Khuông Nhạc</h2>
+                        <p class="text-xs text-slate-400">Nhìn vị trí nốt trên khuông và bấm đúng phím tương ứng trên đàn Piano</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="sight-level-select" class="bg-slate-800 border border-slate-700 text-xs text-cyan-200 rounded-xl px-3 py-2 focus:outline-none">
+                            <option value="treble-basic">Cơ bản (Khóa Sol: C4 – G5)</option>
+                            <option value="bass-basic">Trung bình (Khóa Fa: F2 – C4)</option>
+                            <option value="grand-both">Nâng cao (Cả 2 khóa Sol & Fa)</option>
+                        </select>
+                        <button id="btn-sight-hint" class="px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500/30 transition">
+                            💡 Gợi ý phím
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khu vực vẽ khuông nhạc 5 dòng kẻ bằng SVG sắc nét -->
+                <div class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center">
+                    <svg id="staff-svg" viewBox="0 0 600 220" class="w-full max-w-xl h-44 sm:h-52"></svg>
+                    <div id="sight-feedback" class="mt-2 text-sm font-bold text-cyan-300 h-6">
+                        Hãy bấm nốt đang hiển thị trên khuông nhạc!
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: LUYỆN HỢP ÂM & ÂM GIAI ==================== -->
+        <section id="view-chords" class="tab-view hidden flex-1 min-h-0 flex flex-col items-center justify-center p-4 overflow-y-auto">
+            <div class="max-w-4xl w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">🎹 Luyện Bấm Hợp Âm & Chạy Âm Giai</h2>
+                        <p class="text-xs text-slate-400">Bấm đồng thời các phím tô sáng màu vàng (với Hợp âm) hoặc bấm lần lượt từng nốt (với Âm giai)</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btn-listen-chord" class="px-3 py-2 rounded-xl bg-cyan-600/25 border border-cyan-500/50 text-cyan-200 text-xs font-semibold hover:bg-cyan-600/40 transition">
+                            🔊 Nghe mẫu hợp âm
+                        </button>
+                        <button id="btn-next-chord" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition">
+                            Bài tiếp theo ➔
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Danh sách chọn nhanh hợp âm / âm giai -->
+                <div id="chord-selector-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+
+                <!-- Thẻ hiển thị chi tiết bài tập hiện tại -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 text-center flex flex-col items-center gap-2">
+                    <span id="chord-type-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                        HỢP ÂM CƠ BẢN
+                    </span>
+                    <h3 id="chord-target-title" class="text-2xl sm:text-3xl font-extrabold text-white">
+                        C Major (Đô Trưởng)
+                    </h3>
+                    <p id="chord-target-notes" class="font-mono-tech text-sm sm:text-base text-amber-300 font-bold">
+                        C4 – E4 – G4
+                    </p>
+                    <p id="chord-progress-text" class="text-xs text-slate-400 mt-1">
+                        Giữ đồng thời tất cả các phím sáng vàng trên đàn
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: CHƠI TỰ DO & NHẬN DIỆN HỢP ÂM ==================== -->
+        <section id="view-free" class="tab-view hidden flex-1 min-h-0 flex flex-col items-center justify-center p-4 overflow-y-auto">
+            <div class="max-w-4xl w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">🎧 Phòng Thu Tự Do & Nhận Diện Hợp Âm</h2>
+                        <p class="text-xs text-slate-400">Đánh bất kỳ tổ hợp phím nào để phân tích hợp âm thời gian thực hoặc thu âm đoạn nhạc của bạn</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-record-toggle" class="px-3.5 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-200 text-xs font-bold transition flex items-center gap-1.5">
+                            <span id="record-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                            <span id="record-text">Thu Âm</span>
+                        </button>
+                        <button id="btn-play-recording" disabled class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 text-xs font-bold transition disabled:opacity-40">
+                            ▶ Phát Lại (<span id="rec-count">0</span> nốt)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Hộp nhận diện hợp âm -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 flex flex-col items-center justify-center text-center">
+                        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Hợp âm đang bấm</span>
+                        <div id="detected-chord-name" class="text-3xl sm:text-4xl font-extrabold text-cyan-300 my-1">
+                            ---
+                        </div>
+                        <div id="detected-notes-list" class="font-mono-tech text-xs text-slate-400 h-5">
+                            Chưa có phím nào được nhấn
+                        </div>
+                    </div>
+
+                    <!-- Visualizer sóng âm thanh -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between">
+                        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold px-2">Biểu đồ sóng âm & Tần số</span>
+                        <canvas id="visualizer-canvas" class="w-full h-28 rounded-xl mt-2"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 4. KHU VỰC BÀN PHÍM PIANO TRỰC QUAN Ở ĐÁY MÀN HÌNH (LUÔN HIỂN THỊ CỐ ĐỊNH) -->
+    <footer id="piano-dock">
+        <div id="piano-keys-container"></div>
+    </footer>
+
+    <!-- MODAL 1: NHẬP BÀI HÁT MỚI (FILE .MID HOẶC SOẠN CHUỖI NỐT) -->
+    <div id="import-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-fuchsia-500/40 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button id="btn-close-import" class="absolute top-4 right-4 text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">✕</button>
+            <h3 class="text-lg font-bold text-white mb-1">➕ Thêm Bài Hát Mới Vào Thư Viện</h3>
+            <p class="text-xs text-slate-400 mb-4">Kéo thả file MIDI (.mid) tải trên mạng hoặc dán chuỗi nốt nhạc để lưu vào "Nhạc Của Tôi"</p>
+
+            <div class="flex gap-2 mb-4 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button id="tab-import-mid" class="flex-1 py-2 rounded-lg text-xs font-bold bg-fuchsia-600 text-white transition">
+                    📂 Tải File MIDI (.mid / .midi)
+                </button>
+                <button id="tab-import-text" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+                    ✍️ Nhập Chuỗi Nốt Văn Bản
+                </button>
+            </div>
+
+            <!-- Panel File MIDI -->
+            <div id="panel-import-mid" class="space-y-3">
+                <div id="midi-dropzone" class="border-2 border-dashed border-fuchsia-500/40 hover:border-fuchsia-400 bg-slate-950/80 rounded-2xl p-8 text-center cursor-pointer transition">
+                    <div class="text-4xl mb-2">🎹</div>
+                    <p class="text-sm font-bold text-slate-200">Kéo thả file <span class="text-fuchsia-300">.mid</span> vào đây hoặc bấm để chọn file</p>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">Tự động tách track nốt nhạc, nhịp độ BPM và tạo màn chơi phím rơi</p>
+                    <input id="midi-file-input" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" class="hidden">
+                    <span class="px-4 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-bold">Chọn File Từ Thiết Bị</span>
+                </div>
+            </div>
+
+            <!-- Panel Nhập chuỗi nốt -->
+            <div id="panel-import-text" class="hidden space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-400 mb-1">Tên bài hát</label>
+                        <input id="custom-title" type="text" placeholder="VD: Tái Sinh - Tùng Dương" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Nhịp độ (BPM)</label>
+                        <input id="custom-bpm" type="number" value="95" min="40" max="200" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs text-slate-400">Chuỗi nốt (Cú pháp: TênNốt:ĐộDài, cách nhau bởi dấu cách)</label>
+                        <button id="btn-fill-sample" class="text-xs text-cyan-400 hover:underline">Điền mẫu thử</button>
+                    </div>
+                    <textarea id="custom-notes" rows="4" placeholder="VD: C5:0.5 D5:0.5 E5:1 G5:1 E5:0.5 D5:0.5 C5:2&#10;Dùng dấu + để bấm 2 tay cùng lúc (VD: C5+C3:1) | R:1 là nghỉ 1 nhịp" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 font-mono-tech text-xs text-cyan-200 focus:outline-none"></textarea>
+                </div>
+                <div class="flex justify-end">
+                    <button id="btn-save-custom" class="px-5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white text-xs font-bold shadow-lg">
+                        💾 Lưu Vào Nhạc Của Tôi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: HƯỚNG DẪN KẾT NỐI BLUETOOTH MIDI -->
+    <div id="bt-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl relative">
+            <button id="btn-close-bt" class="absolute top-4 right-4 text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">✕</button>
+            <h3 class="text-lg font-bold text-white mb-3">📡 Hướng Dẫn Kết Nối Đàn Piano Bluetooth MIDI</h3>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <p class="font-bold text-cyan-300 mb-1">🍎 Trên macOS / iPad / iPhone:</p>
+                    <p>Mở ứng dụng <b>Audio MIDI Setup</b> (trên Mac) → Cửa sổ <b>MIDI Studio</b> → Bấm biểu tượng <b>Bluetooth</b> → Chọn tên cây đàn Piano và nhấn <b>Connect</b>. Sau đó quay lại web bấm nút <b>↻</b>.</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <p class="font-bold text-emerald-300 mb-1">🪟 Trên Windows 10 / 11:</p>
+                    <p>Vào <b>Settings → Bluetooth & devices</b> → Ghép đôi (Pair) với đàn Piano. Nếu trình duyệt chưa tự nhận, bạn có thể dùng ứng dụng miễn phí <b>MIDIberry</b> (trên Microsoft Store) + <b>loopMIDI</b> để chuyển tiếp tín hiệu Bluetooth MIDI vào Chrome/Edge.</p>
+                </div>
+                <p class="text-xs text-amber-300">💡 Lưu ý: Hãy dùng trình duyệt <b>Google Chrome, Microsoft Edge hoặc Opera</b> (Safari trên iOS chưa hỗ trợ Web MIDI chuẩn).</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- HỘP THÔNG BÁO TOAST -->
+    <div id="toast-box" class="fixed bottom-56 right-4 z-40 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. CẤU HÌNH QUÃNG PHÍM & BẢNG ÁNH XẠ NỐT NHẠC
+         * ============================================================================
+         */
+        const KEY_RANGES = {
+            36: { start: 48, end: 83 },  // C3 - B5 (36 phím - Mặc định to, rõ, dễ bấm)
+            61: { start: 36, end: 96 },  // C2 - C7 (61 phím)
+            88: { start: 21, end: 108 }  // A0 - C8 (88 phím chuẩn Piano)
+        };
+
+        const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const PC_KEY_MAP = {
+            'a': 60, 'w': 61, 's': 62, 'e': 63, 'd': 64,
+            'f': 65, 't': 66, 'g': 67, 'y': 68, 'h': 69,
+            'u': 70, 'j': 71, 'k': 72, 'o': 73, 'l': 74,
+            'p': 75, ';': 76
+        };
+        const MIDI_TO_PC_LABEL = Object.fromEntries(
+            Object.entries(PC_KEY_MAP).map(([k, m]) => [m, k.toUpperCase()])
+        );
+
+        function isBlackKey(midi) {
+            return [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12);
+        }
+
+        function midiToName(midi) {
+            const name = NOTE_NAMES[((midi % 12) + 12) % 12];
+            const octave = Math.floor(midi / 12) - 1;
+            return `${name}${octave}`;
+        }
+
+        function nameToMidi(str) {
+            const m = str.trim().match(/^([A-Ga-g])([#b]?)(-?\d)$/);
+            if (!m) return null;
+            const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()];
+            let semi = base + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+            return (parseInt(m[3], 10) + 1) * 12 + semi;
+        }
+
+        /**
+         * ============================================================================
+         * 2. BỘ TỔNG HỢP ÂM THANH PIANO ĐA ÂM SẮC (WEB AUDIO API)
+         * ============================================================================
+         */
+        class WebPianoSynth {
+            constructor() {
+                this.ctx = null;
+                this.analyser = null;
+                this.enabled = true;
+                this.voice = 'grand'; // grand | epiano | musicbox | synth
+                this.sustain = false;
+                this.voices = new Map();
+                this.sustained = new Set();
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.analyser = this.ctx.createAnalyser();
+                    this.analyser.fftSize = 256;
+                    this.analyser.connect(this.ctx.destination);
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            noteOn(midi, velocity = 95) {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (this.voices.has(midi)) this.stopImmediate(midi);
+                this.sustained.delete(midi);
+
+                const now = this.ctx.currentTime;
+                const freq = 440 * Math.pow(2, (midi - 69) / 12);
+                const vel = Math.max(0.15, Math.min(1, velocity / 127));
+
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const osc3 = this.ctx.createOscillator();
+                const subGain2 = this.ctx.createGain();
+                const subGain3 = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                const masterGain = this.ctx.createGain();
+
+                if (this.voice === 'grand') {
+                    // Grand Piano đa hài âm ấm áp
+                    osc1.type = 'triangle';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(freq * 2, now);
+                    osc3.type = 'sine';
+                    osc3.frequency.setValueAtTime(freq * 3, now);
+
+                    subGain2.gain.setValueAtTime(0.28 * vel, now);
+                    subGain3.gain.setValueAtTime(0.08 * vel, now);
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(freq * (3.5 + vel * 4.5), now);
+                    filter.frequency.exponentialRampToValueAtTime(freq * 1.3, now + 1.4);
+
+                    masterGain.gain.setValueAtTime(0.001, now);
+                    masterGain.gain.linearRampToValueAtTime(0.36 * vel, now + 0.012);
+                    masterGain.gain.exponentialRampToValueAtTime(0.14 * vel, now + 0.5);
+                    masterGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.0);
+                } else if (this.voice === 'epiano') {
+                    // Electric Piano Rhodes
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.type = 'triangle';
+                    osc2.frequency.setValueAtTime(freq * 2, now);
+                    osc3.type = 'sine';
+                    osc3.frequency.setValueAtTime(freq * 4, now);
+
+                    subGain2.gain.setValueAtTime(0.18 * vel, now);
+                    subGain3.gain.setValueAtTime(0.05 * vel, now);
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(freq * 4.2, now);
+                    filter.frequency.exponentialRampToValueAtTime(freq * 1.6, now + 1.0);
+
+                    masterGain.gain.setValueAtTime(0.001, now);
+                    masterGain.gain.linearRampToValueAtTime(0.35 * vel, now + 0.02);
+                    masterGain.gain.exponentialRampToValueAtTime(0.16 * vel, now + 0.7);
+                    masterGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.2);
+                } else if (this.voice === 'musicbox') {
+                    // Hộp nhạc trong trẻo
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(freq * 4, now);
+                    osc3.type = 'sine';
+                    osc3.frequency.setValueAtTime(freq * 6, now);
+
+                    subGain2.gain.setValueAtTime(0.18 * vel, now);
+                    subGain3.gain.setValueAtTime(0.06 * vel, now);
+
+                    filter.type = 'highpass';
+                    filter.frequency.setValueAtTime(160, now);
+
+                    masterGain.gain.setValueAtTime(0.001, now);
+                    masterGain.gain.linearRampToValueAtTime(0.32 * vel, now + 0.006);
+                    masterGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.0);
+                } else {
+                    // Synth Pad êm dịu
+                    osc1.type = 'sawtooth';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.type = 'triangle';
+                    osc2.frequency.setValueAtTime(freq * 1.004, now);
+                    osc3.type = 'sine';
+                    osc3.frequency.setValueAtTime(freq * 0.5, now);
+
+                    subGain2.gain.setValueAtTime(0.5 * vel, now);
+                    subGain3.gain.setValueAtTime(0.3 * vel, now);
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(freq * 2.5, now);
+
+                    masterGain.gain.setValueAtTime(0.001, now);
+                    masterGain.gain.linearRampToValueAtTime(0.24 * vel, now + 0.14);
+                    masterGain.gain.exponentialRampToValueAtTime(0.15 * vel, now + 1.0);
+                    masterGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.5);
+                }
+
+                osc1.connect(filter);
+                osc2.connect(subGain2); subGain2.connect(filter);
+                osc3.connect(subGain3); subGain3.connect(filter);
+                filter.connect(masterGain);
+                masterGain.connect(this.analyser);
+
+                osc1.start(now); osc2.start(now); osc3.start(now);
+                this.voices.set(midi, { osc1, osc2, osc3, masterGain });
+            }
+
+            noteOff(midi) {
+                if (this.sustain) {
+                    this.sustained.add(midi);
+                    return;
+                }
+                this.release(midi);
+            }
+
+            release(midi) {
+                const v = this.voices.get(midi);
+                if (!v || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                v.masterGain.gain.cancelScheduledValues(now);
+                v.masterGain.gain.setValueAtTime(Math.max(0.001, v.masterGain.gain.value), now);
+                v.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+                setTimeout(() => {
+                    try { v.osc1.stop(); v.osc2.stop(); v.osc3.stop(); } catch (e) {}
+                }, 300);
+                this.voices.delete(midi);
+            }
+
+            stopImmediate(midi) {
+                const v = this.voices.get(midi);
+                if (!v) return;
+                try { v.osc1.stop(); v.osc2.stop(); v.osc3.stop(); } catch (e) {}
+                this.voices.delete(midi);
+            }
+
+            setSustain(on) {
+                this.sustain = on;
+                if (!on) {
+                    this.sustained.forEach(m => this.release(m));
+                    this.sustained.clear();
+                }
+            }
+        }
+
+        const synth = new WebPianoSynth();
+
+        /**
+         * ============================================================================
+         * 3. KHO BÀI HÁT HOT TREND (V-POP, TIKTOK, BALLAD QUỐC TẾ & CỔ ĐIỂN)
+         * ============================================================================
+         */
+        const BUILTIN_SONGS = {
+            dunglamtraitimanhdau: {
+                title: "🔥 Đừng Làm Trái Tim Anh Đau - Sơn Tùng M-TP",
+                category: "vpop",
+                bpm: 102,
+                notes: [
+                    { m: 67, t: 0, d: 0.45, h: 'R' }, { m: 48, t: 0, d: 1.8, h: 'L' },
+                    { m: 69, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 2.0, d: 0.45, h: 'R' }, { m: 55, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 2.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 3.0, d: 0.45, h: 'R' },
+                    { m: 67, t: 3.5, d: 0.45, h: 'R' },
+
+                    { m: 69, t: 4.0, d: 0.45, h: 'R' }, { m: 57, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 5.0, d: 0.45, h: 'R' },
+                    { m: 74, t: 5.5, d: 0.45, h: 'R' },
+                    { m: 76, t: 6.0, d: 0.9, h: 'R' }, { m: 52, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 74, t: 7.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 7.5, d: 0.45, h: 'R' },
+
+                    { m: 69, t: 8.0, d: 0.45, h: 'R' }, { m: 53, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 69, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 9.0, d: 0.45, h: 'R' },
+                    { m: 74, t: 9.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 10.0, d: 0.45, h: 'R' }, { m: 48, t: 10.0, d: 1.8, h: 'L' },
+                    { m: 69, t: 10.5, d: 0.45, h: 'R' },
+                    { m: 67, t: 11.0, d: 0.9, h: 'R' },
+
+                    { m: 72, t: 12.0, d: 0.45, h: 'R' }, { m: 53, t: 12.0, d: 1.8, h: 'L' },
+                    { m: 74, t: 12.5, d: 0.45, h: 'R' },
+                    { m: 76, t: 13.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 14.0, d: 0.45, h: 'R' }, { m: 55, t: 14.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 14.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 15.0, d: 1.8, h: 'R' }, { m: 48, t: 15.0, d: 1.8, h: 'L' }
+                ]
+            },
+            saymotdoiviem: {
+                title: "🎵 Say Một Đời Vì Em (Viral TikTok)",
+                category: "tiktok",
+                bpm: 88,
+                notes: [
+                    { m: 76, t: 0, d: 0.9, h: 'R' }, { m: 57, t: 0, d: 3.6, h: 'L' },
+                    { m: 74, t: 1.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 2.0, d: 0.9, h: 'R' },
+                    { m: 72, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 69, t: 4.0, d: 1.4, h: 'R' }, { m: 53, t: 4.0, d: 3.6, h: 'L' },
+                    { m: 67, t: 5.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 6.0, d: 0.9, h: 'R' },
+                    { m: 72, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 8.0, d: 1.4, h: 'R' }, { m: 48, t: 8.0, d: 3.6, h: 'L' },
+                    { m: 72, t: 9.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 10.0, d: 0.9, h: 'R' },
+                    { m: 76, t: 11.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 12.0, d: 1.4, h: 'R' }, { m: 55, t: 12.0, d: 3.6, h: 'L' },
+                    { m: 72, t: 13.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 14.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 15.0, d: 1.8, h: 'R' }, { m: 57, t: 15.0, d: 1.8, h: 'L' }
+                ]
+            },
+            honlecuaem: {
+                title: "🎵 Hôn Lễ Của Em (Hot TikTok Ballad)",
+                category: "tiktok",
+                bpm: 82,
+                notes: [
+                    { m: 72, t: 0, d: 0.45, h: 'R' }, { m: 48, t: 0, d: 1.8, h: 'L' },
+                    { m: 74, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 76, t: 1.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 2.0, d: 0.45, h: 'R' }, { m: 55, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 2.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 72, t: 4.0, d: 0.45, h: 'R' }, { m: 57, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 71, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 5.0, d: 0.9, h: 'R' },
+                    { m: 67, t: 6.0, d: 0.9, h: 'R' }, { m: 52, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 65, t: 8.0, d: 0.45, h: 'R' }, { m: 53, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 67, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 9.0, d: 0.9, h: 'R' },
+                    { m: 67, t: 10.0, d: 0.9, h: 'R' }, { m: 48, t: 10.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 11.0, d: 0.9, h: 'R' },
+
+                    { m: 62, t: 12.0, d: 0.9, h: 'R' }, { m: 50, t: 12.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 13.0, d: 0.9, h: 'R' },
+                    { m: 62, t: 14.0, d: 1.8, h: 'R' }, { m: 55, t: 14.0, d: 1.8, h: 'L' },
+                    { m: 60, t: 16.0, d: 2.0, h: 'R' }, { m: 48, t: 16.0, d: 2.0, h: 'L' }
+                ]
+            },
+            sauloitukhuoc: {
+                title: "🔥 Sau Lời Từ Khước - Phan Mạnh Quỳnh (OST Mai)",
+                category: "vpop",
+                bpm: 78,
+                notes: [
+                    { m: 64, t: 0, d: 0.45, h: 'R' }, { m: 57, t: 0, d: 3.6, h: 'L' },
+                    { m: 67, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 1.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 2.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 2.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 67, t: 4.0, d: 0.45, h: 'R' }, { m: 53, t: 4.0, d: 3.6, h: 'L' },
+                    { m: 69, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 5.0, d: 0.9, h: 'R' },
+                    { m: 64, t: 6.0, d: 0.9, h: 'R' },
+                    { m: 67, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 64, t: 8.0, d: 0.45, h: 'R' }, { m: 48, t: 8.0, d: 3.6, h: 'L' },
+                    { m: 67, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 9.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 10.0, d: 0.9, h: 'R' },
+                    { m: 76, t: 11.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 12.0, d: 1.4, h: 'R' }, { m: 55, t: 12.0, d: 3.6, h: 'L' },
+                    { m: 72, t: 13.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 14.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 15.0, d: 1.8, h: 'R' }, { m: 57, t: 15.0, d: 1.8, h: 'L' }
+                ]
+            },
+            catdoinoisau: {
+                title: "🔥 Cắt Đôi Nỗi Sầu - Tăng Duy Tân",
+                category: "vpop",
+                bpm: 118,
+                notes: [
+                    { m: 76, t: 0, d: 0.45, h: 'R' }, { m: 57, t: 0, d: 1.8, h: 'L' },
+                    { m: 76, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 1.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 2.0, d: 0.9, h: 'R' }, { m: 52, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 69, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 72, t: 4.0, d: 0.45, h: 'R' }, { m: 53, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 5.0, d: 0.45, h: 'R' },
+                    { m: 69, t: 5.5, d: 0.45, h: 'R' },
+                    { m: 67, t: 6.0, d: 0.9, h: 'R' }, { m: 55, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 69, t: 8.0, d: 0.45, h: 'R' }, { m: 57, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 71, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 9.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 10.0, d: 0.9, h: 'R' }, { m: 55, t: 10.0, d: 1.8, h: 'L' },
+                    { m: 76, t: 11.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 12.0, d: 1.8, h: 'R' }, { m: 57, t: 12.0, d: 1.8, h: 'L' }
+                ]
+            },
+            thienlyoi: {
+                title: "🔥 Thiên Lý Ơi - Jack",
+                category: "vpop",
+                bpm: 96,
+                notes: [
+                    { m: 69, t: 0, d: 0.45, h: 'R' }, { m: 57, t: 0, d: 1.8, h: 'L' },
+                    { m: 72, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 1.0, d: 0.9, h: 'R' },
+                    { m: 76, t: 2.0, d: 0.45, h: 'R' }, { m: 48, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 74, t: 2.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 4.0, d: 0.45, h: 'R' }, { m: 50, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 5.0, d: 0.9, h: 'R' },
+                    { m: 67, t: 6.0, d: 0.9, h: 'R' }, { m: 55, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 69, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 72, t: 8.0, d: 0.45, h: 'R' }, { m: 53, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 74, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 76, t: 9.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 10.0, d: 0.45, h: 'R' }, { m: 55, t: 10.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 10.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 11.0, d: 1.8, h: 'R' }, { m: 57, t: 11.0, d: 1.8, h: 'L' }
+                ]
+            },
+            duchotanthe: {
+                title: "🔥 Dù Cho Tận Thế - Erik",
+                category: "vpop",
+                bpm: 84,
+                notes: [
+                    { m: 67, t: 0, d: 0.45, h: 'R' }, { m: 48, t: 0, d: 1.8, h: 'L' },
+                    { m: 69, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.0, d: 0.9, h: 'R' },
+                    { m: 74, t: 2.0, d: 0.9, h: 'R' }, { m: 55, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 76, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 4.0, d: 0.9, h: 'R' }, { m: 57, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 5.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 6.0, d: 0.9, h: 'R' }, { m: 53, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 8.0, d: 1.4, h: 'R' }, { m: 55, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 72, t: 9.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 10.0, d: 2.0, h: 'R' }, { m: 48, t: 10.0, d: 2.0, h: 'L' }
+                ]
+            },
+            diewithasmile: {
+                title: "🎬 Die With A Smile - Lady Gaga & Bruno Mars",
+                category: "ballad",
+                bpm: 80,
+                notes: [
+                    { m: 76, t: 0, d: 0.45, h: 'R' }, { m: 53, t: 0, d: 3.6, h: 'L' },
+                    { m: 76, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 1.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 1.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 2.0, d: 0.9, h: 'R' },
+                    { m: 71, t: 3.0, d: 0.9, h: 'R' },
+
+                    { m: 69, t: 4.0, d: 0.45, h: 'R' }, { m: 52, t: 4.0, d: 3.6, h: 'L' },
+                    { m: 71, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 5.0, d: 0.45, h: 'R' },
+                    { m: 74, t: 5.5, d: 0.45, h: 'R' },
+                    { m: 76, t: 6.0, d: 1.8, h: 'R' },
+
+                    { m: 74, t: 8.0, d: 0.45, h: 'R' }, { m: 57, t: 8.0, d: 3.6, h: 'L' },
+                    { m: 72, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 9.0, d: 0.45, h: 'R' },
+                    { m: 69, t: 9.5, d: 0.45, h: 'R' },
+                    { m: 67, t: 10.0, d: 1.8, h: 'R' }
+                ]
+            },
+            riverflows: {
+                title: "🎬 River Flows In You - Yiruma",
+                category: "ballad",
+                bpm: 76,
+                notes: [
+                    { m: 69, t: 0, d: 0.45, h: 'R' }, { m: 53, t: 0, d: 1.8, h: 'L' },
+                    { m: 68, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 1.0, d: 0.45, h: 'R' },
+                    { m: 68, t: 1.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 2.0, d: 0.45, h: 'R' }, { m: 48, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 2.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 3.0, d: 0.45, h: 'R' },
+                    { m: 62, t: 3.5, d: 0.45, h: 'R' },
+
+                    { m: 69, t: 4.0, d: 0.45, h: 'R' }, { m: 55, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 67, t: 4.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 5.0, d: 0.45, h: 'R' },
+                    { m: 67, t: 5.5, d: 0.45, h: 'R' },
+                    { m: 69, t: 6.0, d: 0.45, h: 'R' }, { m: 57, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 71, t: 6.5, d: 0.45, h: 'R' },
+                    { m: 72, t: 7.0, d: 0.9, h: 'R' },
+
+                    { m: 74, t: 8.0, d: 0.45, h: 'R' }, { m: 53, t: 8.0, d: 1.8, h: 'L' },
+                    { m: 76, t: 8.5, d: 0.45, h: 'R' },
+                    { m: 74, t: 9.0, d: 0.45, h: 'R' },
+                    { m: 72, t: 9.5, d: 0.45, h: 'R' },
+                    { m: 71, t: 10.0, d: 0.9, h: 'R' }, { m: 55, t: 10.0, d: 1.8, h: 'L' },
+                    { m: 69, t: 11.0, d: 1.4, h: 'R' }
+                ]
+            },
+            canonind: {
+                title: "🎬 Canon in D - Pachelbel (Chuyển soạn C)",
+                category: "ballad",
+                bpm: 84,
+                notes: [
+                    { m: 76, t: 0, d: 0.9, h: 'R' }, { m: 48, t: 0, d: 1.8, h: 'L' },
+                    { m: 74, t: 1.0, d: 0.9, h: 'R' },
+                    { m: 72, t: 2.0, d: 0.9, h: 'R' }, { m: 55, t: 2.0, d: 1.8, h: 'L' },
+                    { m: 71, t: 3.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 4.0, d: 0.9, h: 'R' }, { m: 57, t: 4.0, d: 1.8, h: 'L' },
+                    { m: 67, t: 5.0, d: 0.9, h: 'R' },
+                    { m: 69, t: 6.0, d: 0.9, h: 'R' }, { m: 53, t: 6.0, d: 1.8, h: 'L' },
+                    { m: 71, t: 7.0, d: 0.9, h: 'R' },
+                    { m: 72, t: 8.0, d: 1.8, h: 'R' }, { m: 48, t: 8.0, d: 1.8, h: 'L' }
+                ]
+            },
+            happybirthday: {
+                title: "🎂 Happy Birthday To You (Cơ bản)",
+                category: "ballad",
+                bpm: 96,
+                notes: [
+                    { m: 60, t: 0, d: 0.45, h: 'R' },
+                    { m: 60, t: 0.5, d: 0.45, h: 'R' },
+                    { m: 62, t: 1.0, d: 0.9, h: 'R' }, { m: 48, t: 1.0, d: 1.8, h: 'L' },
+                    { m: 60, t: 2.0, d: 0.9, h: 'R' },
+                    { m: 65, t: 3.0, d: 0.9, h: 'R' }, { m: 53, t: 3.0, d: 1.8, h: 'L' },
+                    { m: 64, t: 4.0, d: 1.8, h: 'R' }, { m: 48, t: 4.0, d: 1.8, h: 'L' },
+
+                    { m: 60, t: 6.0, d: 0.45, h: 'R' },
+                    { m: 60, t: 6.5, d: 0.45, h: 'R' },
+                    { m: 62, t: 7.0, d: 0.9, h: 'R' }, { m: 55, t: 7.0, d: 1.8, h: 'L' },
+                    { m: 60, t: 8.0, d: 0.9, h: 'R' },
+                    { m: 67, t: 9.0, d: 0.9, h: 'R' }, { m: 55, t: 9.0, d: 1.8, h: 'L' },
+                    { m: 65, t: 10.0, d: 1.8, h: 'R' }, { m: 53, t: 10.0, d: 1.8, h: 'L' }
+                ]
+            }
+        };
+
+        const SONGS = { ...BUILTIN_SONGS };
+        try {
+            const saved = JSON.parse(localStorage.getItem('piano_studio_songs_v2') || '{}');
+            Object.assign(SONGS, saved);
+        } catch (e) {}
+
+        function persistCustomSong(key, songObj) {
+            SONGS[key] = songObj;
+            try {
+                const saved = JSON.parse(localStorage.getItem('piano_studio_songs_v2') || '{}');
+                saved[key] = songObj;
+                localStorage.setItem('piano_studio_songs_v2', JSON.stringify(saved));
+            } catch (e) {}
+        }
+
+        /**
+         * ============================================================================
+         * 4. BỘ GIẢI MÃ FILE MIDI (.MID) & CHUỖI NỐT NHẠC
+         * ============================================================================
+         */
+        function parseStandardMidi(buffer, fileName) {
+            const view = new DataView(buffer);
+            let pos = 0;
+            const readStr = (n) => {
+                let s = '';
+                for (let i = 0; i < n; i++) s += String.fromCharCode(view.getUint8(pos++));
+                return s;
+            };
+            const readVar = () => {
+                let val = 0;
+                while (pos < view.byteLength) {
+                    const b = view.getUint8(pos++);
+                    val = (val << 7) | (b & 0x7f);
+                    if (!(b & 0x80)) break;
+                }
+                return val;
+            };
+
+            if (readStr(4) !== 'MThd') throw new Error('File không đúng chuẩn MIDI (MThd).');
+            const headerLen = view.getUint32(pos); pos += 4;
+            pos += 2; // format
+            const tracks = view.getUint16(pos); pos += 2;
+            const division = view.getUint16(pos); pos += 2;
+            if (headerLen > 6) pos += (headerLen - 6);
+
+            const ticksPerBeat = division & 0x7fff;
+            let bpm = 100;
+            const notes = [];
+
+            for (let t = 0; t < tracks; t++) {
+                if (pos + 8 > view.byteLength) break;
+                const type = readStr(4);
+                const len = view.getUint32(pos); pos += 4;
+                const end = pos + len;
+                if (type !== 'MTrk') { pos = end; continue; }
+
+                let ticks = 0;
+                let runningStatus = 0;
+                const active = new Map();
+
+                while (pos < end) {
+                    ticks += readVar();
+                    if (pos >= end) break;
+                    let status = view.getUint8(pos);
+                    if (status < 0x80) {
+                        status = runningStatus;
+                    } else {
+                        pos++;
+                        if (status < 0xf0) runningStatus = status;
+                    }
+                    const cmd = status & 0xf0;
+                    if (cmd === 0x90 || cmd === 0x80) {
+                        const note = view.getUint8(pos++);
+                        const vel = view.getUint8(pos++);
+                        if (cmd === 0x90 && vel > 0) {
+                            active.set(note, ticks);
+                        } else if (active.has(note)) {
+                            const st = active.get(note);
+                            active.delete(note);
+                            let mapped = note;
+                            while (mapped < 48) mapped += 12;
+                            while (mapped > 83) mapped -= 12;
+                            notes.push({
+                                m: mapped,
+                                t: Number((st / ticksPerBeat).toFixed(3)),
+                                d: Math.max(0.2, Math.min(4.0, Number(((ticks - st) / ticksPerBeat).toFixed(3)))),
+                                h: note >= 60 ? 'R' : 'L'
+                            });
+                        }
+                    } else if (cmd === 0xa0 || cmd === 0xb0 || cmd === 0xe0) {
+                        pos += 2;
+                    } else if (cmd === 0xc0 || cmd === 0xd0) {
+                        pos += 1;
+                    } else if (status === 0xff) {
+                        const meta = view.getUint8(pos++);
+                        const mLen = readVar();
+                        if (meta === 0x51 && mLen === 3) {
+                            const us = (view.getUint8(pos) << 16) | (view.getUint8(pos + 1) << 8) | view.getUint8(pos + 2);
+                            bpm = Math.round(60000000 / us);
+                        }
+                        pos += mLen;
+                    } else if (status === 0xf0 || status === 0xf7) {
+                        pos += readVar();
+                    }
+                }
+                pos = end;
+            }
+
+            if (!notes.length) throw new Error('Không tìm thấy nốt nhạc nào trong file MIDI.');
+            notes.sort((a, b) => a.t - b.t);
+            const offsetT = notes[0].t;
+            notes.forEach(n => n.t = Number((n.t - offsetT).toFixed(3)));
+
+            return {
+                title: `⭐ ${fileName.replace(/\.(mid|midi)$/i, '')}`,
+                category: 'custom',
+                bpm: Math.max(50, Math.min(180, bpm)),
+                notes: notes.slice(0, 400)
+            };
+        }
+
+        function parseTextNotes(title, bpm, rawText) {
+            const parts = rawText.trim().split(/[\s,]+/);
+            const notes = [];
+            let beat = 0;
+
+            for (const item of parts) {
+                if (!item) continue;
+                const [pitchStr, durStr] = item.split(':');
+                const dur = durStr ? Math.max(0.15, parseFloat(durStr)) : 0.5;
+                if (pitchStr.toUpperCase() === 'R' || pitchStr === '-') {
+                    beat += dur;
+                    continue;
+                }
+                for (const p of pitchStr.split('+')) {
+                    const m = nameToMidi(p);
+                    if (m !== null && m >= 21 && m <= 108) {
+                        notes.push({
+                            m,
+                            t: Number(beat.toFixed(3)),
+                            d: Number((dur * 0.92).toFixed(3)),
+                            h: m >= 60 ? 'R' : 'L'
+                        });
+                    }
+                }
+                beat += dur;
+            }
+            if (!notes.length) throw new Error('Chuỗi nốt chưa đúng định dạng (VD: C5:0.5 D5:0.5 E5:1).');
+            return {
+                title: `⭐ ${title || 'Bài hát tự soạn'}`,
+                category: 'custom',
+                bpm: Math.max(40, Math.min(200, Number(bpm) || 95)),
+                notes
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 5. DỮ LIỆU CHẾ ĐỘ ĐỌC KHUÔNG NHẠC & HỢP ÂM / ÂM GIAI
+         * ============================================================================
+         */
+        const CHORD_EXERCISES = [
+            { id: 'C', name: 'C Major (Đô Trưởng)', type: 'HỢP ÂM', mode: 'chord', notes: [60, 64, 67] },
+            { id: 'Am', name: 'A Minor (La Thứ)', type: 'HỢP ÂM', mode: 'chord', notes: [57, 60, 64] },
+            { id: 'F', name: 'F Major (Fa Trưởng)', type: 'HỢP ÂM', mode: 'chord', notes: [53, 57, 60] },
+            { id: 'G', name: 'G Major (Sol Trưởng)', type: 'HỢP ÂM', mode: 'chord', notes: [55, 59, 62] },
+            { id: 'Dm', name: 'D Minor (Rê Thứ)', type: 'HỢP ÂM', mode: 'chord', notes: [62, 65, 69] },
+            { id: 'Em', name: 'E Minor (Mi Thứ)', type: 'HỢP ÂM', mode: 'chord', notes: [64, 67, 71] },
+            { id: 'G7', name: 'G7 (Sol Bảy)', type: 'HỢP ÂM', mode: 'chord', notes: [55, 59, 62, 65] },
+            { id: 'Cmaj7', name: 'Cmaj7 (Đô Trưởng 7)', type: 'HỢP ÂM', mode: 'chord', notes: [60, 64, 67, 71] },
+            { id: 'C_Scale', name: 'Âm Giai C Major (Đô Trưởng)', type: 'CHẠY GAM', mode: 'scale', notes: [60, 62, 64, 65, 67, 69, 71, 72] },
+            { id: 'Am_Scale', name: 'Âm Giai A Minor (La Thứ)', type: 'CHẠY GAM', mode: 'scale', notes: [57, 59, 60, 62, 64, 65, 67, 69] }
+        ];
+
+        /**
+         * ============================================================================
+         * 6. TRẠNG THÁI ỨNG DỤNG TOÀN CỤC
+         * ============================================================================
+         */
+        const appState = {
+            tab: 'falling',
+            keyCount: 36,
+            showLabels: true,
+            pressedKeys: new Set(),
+            keyElements: new Map(),
+            keyRects: new Map(), // midi -> { leftPercent, widthPercent, isBlack }
+
+            // Điểm số
+            score: 0,
+            combo: 0,
+            hits: 0,
+            attempts: 0,
+
+            // Tab 1: Falling Notes
+            category: 'all',
+            songKey: 'dunglamtraitimanhdau',
+            subMode: 'wait', // wait | rhythm
+            handFilter: 'both',
+            tempoMult: 1.0,
+            isPlaying: false,
+            demoMode: false,
+            loopMode: false,
+            songBeat: -2.0,
+            runtimeNotes: [],
+            particles: [],
+            floatingTexts: [],
+
+            // Tab 2: Sight Reading
+            sightTargetMidi: 60,
+            sightClef: 'treble',
+
+            // Tab 3: Chords & Scales
+            chordIndex: 0,
+            scaleStep: 0,
+
+            // Tab 4: Free Play & Recorder
+            isRecording: false,
+            recStartTime: 0,
+            recordedEvents: []
+        };
+
+        /**
+         * ============================================================================
+         * 7. RENDER BÀN PHÍM PIANO Ở ĐÁY MÀN HÌNH (ĐẢM BẢO HIỂN THỊ 100%)
+         * ============================================================================
+         */
+        function renderPianoKeyboard() {
+            const container = document.getElementById('piano-keys-container');
+            container.innerHTML = '';
+            appState.keyElements.clear();
+            appState.keyRects.clear();
+
+            const range = KEY_RANGES[appState.keyCount] || KEY_RANGES[36];
+            const whiteMidis = [];
+            for (let m = range.start; m <= range.end; m++) {
+                if (!isBlackKey(m)) whiteMidis.push(m);
+            }
+
+            const totalWhites = whiteMidis.length;
+            const whiteWidthPct = 100 / totalWhites;
+            const blackWidthPct = whiteWidthPct * 0.62;
+
+            // Tạo phím trắng trước
+            whiteMidis.forEach((midi, idx) => {
+                const leftPct = idx * whiteWidthPct;
+                const el = document.createElement('div');
+                el.className = 'white-key';
+                el.style.left = `${leftPct}%`;
+                el.style.width = `${whiteWidthPct}%`;
+                el.dataset.midi = midi;
+
+                const labelHtml = appState.showLabels
+                    ? `<span class="key-label">${midiToName(midi)}</span>`
+                    : `<span class="key-label opacity-0">${midiToName(midi)}</span>`;
+                const pcHint = (appState.showLabels && MIDI_TO_PC_LABEL[midi] && appState.keyCount <= 61)
+                    ? `<span class="pc-key-hint">${MIDI_TO_PC_LABEL[midi]}</span>`
+                    : '';
+
+                el.innerHTML = `${labelHtml}${pcHint}`;
+                attachKeyPointerEvents(el, midi);
+                container.appendChild(el);
+
+                appState.keyElements.set(midi, el);
+                appState.keyRects.set(midi, { leftPct, widthPct: whiteWidthPct, isBlack: false });
+            });
+
+            // Tạo phím đen đè lên ranh giới giữa 2 phím trắng
+            let whiteIndex = 0;
+            for (let m = range.start; m <= range.end; m++) {
+                if (!isBlackKey(m)) {
+                    whiteIndex++;
+                } else {
+                    const leftPct = (whiteIndex * whiteWidthPct) - (blackWidthPct / 2);
+                    const el = document.createElement('div');
+                    el.className = 'black-key';
+                    el.style.left = `${leftPct}%`;
+                    el.style.width = `${blackWidthPct}%`;
+                    el.dataset.midi = m;
+
+                    if (appState.showLabels && appState.keyCount <= 61) {
+                        el.innerHTML = `<span class="key-label">${NOTE_NAMES[m % 12]}</span>`;
+                    }
+
+                    attachKeyPointerEvents(el, m);
+                    container.appendChild(el);
+
+                    appState.keyElements.set(m, el);
+                    appState.keyRects.set(m, { leftPct, widthPct: blackWidthPct, isBlack: true });
+                }
+            }
+
+            // Phục hồi gợi ý phím nếu đang ở tab Hợp âm
+            if (appState.tab === 'chords') highlightCurrentChordExercise();
+        }
+
+        function attachKeyPointerEvents(el, midi) {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                el.setPointerCapture(e.pointerId);
+                triggerNoteOn(midi, 96, 'pointer');
+            });
+            el.addEventListener('pointerup', (e) => {
+                e.preventDefault();
+                triggerNoteOff(midi);
+            });
+            el.addEventListener('pointercancel', () => triggerNoteOff(midi));
+        }
+
+        /**
+         * ============================================================================
+         * 8. XỬ LÝ TÍN HIỆU NOTE ON / NOTE OFF (TỪ MIDI THẬT, CHUỘT, BÀN PHÍM PC)
+         * ============================================================================
+         */
+        function triggerNoteOn(midi, velocity = 95, source = 'midi') {
+            if (appState.pressedKeys.has(midi)) return;
+            appState.pressedKeys.add(midi);
+
+            synth.noteOn(midi, velocity);
+
+            const keyEl = appState.keyElements.get(midi);
+            if (keyEl) keyEl.classList.add('active');
+
+            // Thu âm nếu đang bật Record ở Tab 4
+            if (appState.isRecording) {
+                appState.recordedEvents.push({
+                    type: 'on',
+                    midi,
+                    velocity,
+                    time: performance.now() - appState.recStartTime
+                });
+                document.getElementById('rec-count').textContent =
+                    appState.recordedEvents.filter(e => e.type === 'on').length;
+            }
+
+            // Điều hướng logic theo từng Tab
+            if (appState.tab === 'falling') {
+                handleFallingNoteHit(midi);
+            } else if (appState.tab === 'sight') {
+                handleSightNoteHit(midi);
+            } else if (appState.tab === 'chords') {
+                handleChordNoteHit(midi);
+            } else if (appState.tab === 'free') {
+                updateChordDetector();
+            }
+        }
+
+        function triggerNoteOff(midi) {
+            if (!appState.pressedKeys.has(midi)) return;
+            appState.pressedKeys.delete(midi);
+
+            synth.noteOff(midi);
+
+            const keyEl = appState.keyElements.get(midi);
+            if (keyEl) keyEl.classList.remove('active');
+
+            if (appState.isRecording) {
+                appState.recordedEvents.push({
+                    type: 'off',
+                    midi,
+                    time: performance.now() - appState.recStartTime
+                });
+            }
+
+            if (appState.tab === 'free') {
+                updateChordDetector();
+            }
+        }
+
+        function clearKeyHints() {
+            appState.keyElements.forEach(el => el.classList.remove('hint', 'wrong'));
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = appState.score;
+            document.getElementById('hud-combo').textContent = `${appState.combo}x`;
+            const acc = appState.attempts === 0 ? 100 : Math.round((appState.hits / appState.attempts) * 100);
+            document.getElementById('hud-acc').textContent = `${acc}%`;
+        }
+
+        /**
+         * ============================================================================
+         * 9. LOGIC TAB 1: HỨNG NỐT RƠI (SYNTHESIA ENGINE)
+         * ============================================================================
+         */
+        function populateSongDropdown() {
+            const select = document.getElementById('song-select');
+            const list = Object.entries(SONGS).filter(([_, s]) =>
+                appState.category === 'all' ? true : s.category === appState.category
+            );
+            if (!list.length) {
+                select.innerHTML = `<option value="">(Chưa có bài trong mục này)</option>`;
+                return;
+            }
+            select.innerHTML = list.map(([k, s]) => `<option value="${k}">${s.title}</option>`).join('');
+            if (list.some(([k]) => k === appState.songKey)) {
+                select.value = appState.songKey;
+            } else {
+                appState.songKey = list[0][0];
+                select.value = appState.songKey;
+            }
+        }
+
+        function prepareSongRuntime() {
+            clearKeyHints();
+            const song = SONGS[appState.songKey];
+            if (!song) {
+                appState.runtimeNotes = [];
+                return;
+            }
+            appState.runtimeNotes = song.notes
+                .filter(n => appState.handFilter === 'both' || n.h === 'R')
+                .map(n => ({
+                    midi: n.m,
+                    startBeat: n.t,
+                    duration: n.d,
+                    hand: n.h || 'R',
+                    hit: false,
+                    missed: false,
+                    demoPlayed: false
+                }));
+            appState.songBeat = -2.0;
+        }
+
+        function handleFallingNoteHit(midi) {
+            if (!appState.isPlaying || appState.demoMode) return;
+
+            const windowBeat = appState.subMode === 'wait' ? 0.65 : 0.55;
+            const candidates = appState.runtimeNotes.filter(
+                n => !n.hit && !n.missed && n.midi === midi && Math.abs(n.startBeat - appState.songBeat) <= windowBeat
+            );
+
+            appState.attempts++;
+
+            if (candidates.length > 0) {
+                candidates.sort((a, b) => Math.abs(a.startBeat - appState.songBeat) - Math.abs(b.startBeat - appState.songBeat));
+                const target = candidates[0];
+                target.hit = true;
+
+                appState.hits++;
+                appState.combo++;
+                const diff = Math.abs(target.startBeat - appState.songBeat);
+                const pts = diff < 0.18 ? 100 : 75;
+                appState.score += pts + Math.min(50, appState.combo * 2);
+
+                const keyEl = appState.keyElements.get(midi);
+                if (keyEl) keyEl.classList.remove('hint');
+
+                spawnParticles(midi, diff < 0.18 ? '#22d3ee' : '#34d399', 14);
+                spawnFloatingText(midi, diff < 0.18 ? 'CHUẨN!' : 'TỐT', '#67e8f9');
+            } else {
+                appState.combo = 0;
+                const keyEl = appState.keyElements.get(midi);
+                if (keyEl) {
+                    keyEl.classList.add('wrong');
+                    setTimeout(() => keyEl.classList.remove('wrong'), 220);
+                }
+                spawnFloatingText(midi, 'LỆCH', '#fb7185');
+            }
+            updateHUD();
+        }
+
+        function updateFallingLoop(dt) {
+            if (appState.tab !== 'falling' || !appState.isPlaying) return;
+            const song = SONGS[appState.songKey];
+            if (!song) return;
+
+            const beatsPerSec = (song.bpm * appState.tempoMult) / 60;
+
+            if (appState.demoMode) {
+                // Chế độ Nghe Mẫu Tự Động
+                document.getElementById('wait-banner').classList.add('hidden');
+                appState.songBeat += beatsPerSec * dt;
+
+                for (const n of appState.runtimeNotes) {
+                    if (!n.demoPlayed && appState.songBeat >= n.startBeat) {
+                        n.demoPlayed = true;
+                        n.hit = true;
+                        synth.noteOn(n.midi, 88);
+                        const el = appState.keyElements.get(n.midi);
+                        if (el) el.classList.add('active');
+                        spawnParticles(n.midi, '#fbbf24', 10);
+
+                        const ms = Math.max(120, (n.duration / beatsPerSec) * 1000 * 0.9);
+                        setTimeout(() => {
+                            synth.noteOff(n.midi);
+                            if (el) el.classList.remove('active');
+                        }, ms);
+                    }
+                }
+            } else if (appState.subMode === 'wait') {
+                // Chế độ Tập Luyện: Dừng lại chờ bấm đúng nốt chạm vạch
+                const blocking = appState.runtimeNotes.filter(n => !n.hit && n.startBeat <= appState.songBeat);
+                if (blocking.length > 0) {
+                    appState.songBeat = Math.min(...blocking.map(n => n.startBeat));
+                    clearKeyHints();
+                    const names = [];
+                    blocking.forEach(n => {
+                        const el = appState.keyElements.get(n.midi);
+                        if (el) el.classList.add('hint');
+                        names.push(midiToName(n.midi));
+                    });
+                    const banner = document.getElementById('wait-banner');
+                    banner.classList.remove('hidden');
+                    document.getElementById('wait-banner-text').textContent =
+                        `Bấm phím: ${[...new Set(names)].join(' + ')}`;
+                } else {
+                    document.getElementById('wait-banner').classList.add('hidden');
+                    appState.songBeat += beatsPerSec * dt;
+                }
+            } else {
+                // Chế độ Theo Nhịp chuẩn
+                document.getElementById('wait-banner').classList.add('hidden');
+                appState.songBeat += beatsPerSec * dt;
+
+                for (const n of appState.runtimeNotes) {
+                    if (!n.hit && !n.missed && appState.songBeat - n.startBeat > 0.55) {
+                        n.missed = true;
+                        appState.combo = 0;
+                        appState.attempts++;
+                        updateHUD();
+                    }
+                }
+            }
+
+            // Kiểm tra kết thúc bài hát
+            const endBeat = Math.max(...appState.runtimeNotes.map(n => n.startBeat + n.duration), 0);
+            if (appState.songBeat > endBeat + 1.5) {
+                if (appState.loopMode) {
+                    prepareSongRuntime();
+                    appState.songBeat = -1.0;
+                    showToast('🔁 Đang lặp lại bài hát...', 'info');
+                } else {
+                    appState.isPlaying = false;
+                    clearKeyHints();
+                    document.getElementById('wait-banner').classList.add('hidden');
+                    document.getElementById('btn-start-icon').textContent = '▶';
+                    document.getElementById('btn-start-label').textContent = 'Chơi lại';
+                    showToast(`🎉 Hoàn thành bài hát! Điểm: ${appState.score}`, 'success');
+                }
+            }
+        }
+
+        function spawnParticles(midi, color, count = 12) {
+            const canvas = document.getElementById('falling-canvas');
+            const rect = appState.keyRects.get(midi);
+            if (!canvas || !rect) return;
+            const cx = ((rect.leftPct + rect.widthPct / 2) / 100) * canvas.width;
+            const cy = canvas.height - 6;
+
+            for (let i = 0; i < count; i++) {
+                const angle = -Math.PI * Math.random();
+                const speed = 60 + Math.random() * 160;
+                appState.particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    color
+                });
+            }
+        }
+
+        function spawnFloatingText(midi, text, color) {
+            const canvas = document.getElementById('falling-canvas');
+            const rect = appState.keyRects.get(midi);
+            if (!canvas || !rect) return;
+            const cx = ((rect.leftPct + rect.widthPct / 2) / 100) * canvas.width;
+            appState.floatingTexts.push({
+                x: cx,
+                y: canvas.height - 26,
+                text,
+                color,
+                life: 1.0
+            });
+        }
+
+        function renderFallingCanvas(dt) {
+            const canvas = document.getElementById('falling-canvas');
+            const wrapper = document.getElementById('falling-canvas-wrapper');
+            if (!canvas || !wrapper || appState.tab !== 'falling') return;
+
+            if (canvas.width !== wrapper.clientWidth || canvas.height !== wrapper.clientHeight) {
+                canvas.width = wrapper.clientWidth;
+                canvas.height = wrapper.clientHeight;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            // Vẽ các đường gióng dọc theo từng phím đàn
+            appState.keyRects.forEach((rect, midi) => {
+                const x = (rect.leftPct / 100) * W;
+                const w = (rect.widthPct / 100) * W;
+                if (!rect.isBlack) {
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, H);
+                    ctx.stroke();
+
+                    // Tô sáng cột nhẹ nếu phím đang được giữ
+                    if (appState.pressedKeys.has(midi)) {
+                        const grad = ctx.createLinearGradient(0, H, 0, H * 0.35);
+                        grad.addColorStop(0, 'rgba(34, 211, 238, 0.25)');
+                        grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(x, H * 0.35, w, H * 0.65);
+                    }
+                }
+            });
+
+            // Vạch đánh nhịp sáng ở đáy canvas (ngay sát đầu phím đàn)
+            const hitLineY = H - 4;
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+            ctx.fillRect(0, hitLineY, W, 4);
+
+            // Vẽ các thanh nốt rơi
+            const pixelsPerBeat = Math.max(70, H / 3.8);
+            for (const note of appState.runtimeNotes) {
+                if (note.hit && appState.songBeat > note.startBeat + 0.1) continue;
+                const rect = appState.keyRects.get(note.midi);
+                if (!rect) continue;
+
+                const bottomY = hitLineY - (note.startBeat - appState.songBeat) * pixelsPerBeat;
+                const noteH = Math.max(18, note.duration * pixelsPerBeat - 3);
+                const topY = bottomY - noteH;
+
+                if (bottomY < -20 || topY > H + 20) continue;
+
+                const x = (rect.leftPct / 100) * W + 1.5;
+                const w = Math.max(6, (rect.widthPct / 100) * W - 3);
+
+                const isRightHand = note.hand === 'R';
+                const cTop = note.missed ? '#9f1239' : (isRightHand ? '#22d3ee' : '#a855f7');
+                const cBot = note.missed ? '#e11d48' : (isRightHand ? '#0284c7' : '#6d28d9');
+
+                const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
+                grad.addColorStop(0, cTop);
+                grad.addColorStop(1, cBot);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(x, topY, w, noteH, 6);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                if (noteH >= 20 && !note.hit) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(midiToName(note.midi), x + w / 2, bottomY - 5);
+                }
+            }
+
+            // Cập nhật & vẽ hạt ánh sáng
+            for (let i = appState.particles.length - 1; i >= 0; i--) {
+                const p = appState.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 280 * dt;
+                p.life -= dt * 2.2;
+                if (p.life <= 0) {
+                    appState.particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Cập nhật & vẽ chữ phản hồi nổi
+            for (let i = appState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = appState.floatingTexts[i];
+                ft.y -= 42 * dt;
+                ft.life -= dt * 1.6;
+                if (ft.life <= 0) {
+                    appState.floatingTexts.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = ft.life;
+                ctx.fillStyle = ft.color;
+                ctx.font = 'bold 12px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        /**
+         * ============================================================================
+         * 10. LOGIC TAB 2: LUYỆN ĐỌC KHUÔNG NHẠC (SVG STAFF)
+         * ============================================================================
+         */
+        const TREBLE_POOL = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79]; // C4..G5
+        const BASS_POOL = [41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60];   // F2..C4
+
+        function nextSightReadingNote() {
+            clearKeyHints();
+            const level = document.getElementById('sight-level-select').value;
+            let pool = TREBLE_POOL;
+            let clef = 'treble';
+
+            if (level === 'bass-basic') {
+                pool = BASS_POOL;
+                clef = 'bass';
+            } else if (level === 'grand-both') {
+                clef = Math.random() < 0.5 ? 'treble' : 'bass';
+                pool = clef === 'treble' ? TREBLE_POOL : BASS_POOL;
+            }
+
+            // Lọc nốt nằm trong quãng phím đang hiển thị
+            const range = KEY_RANGES[appState.keyCount];
+            const validPool = pool.filter(m => m >= range.start && m <= range.end);
+            const finalPool = validPool.length ? validPool : pool;
+
+            let nextM = finalPool[Math.floor(Math.random() * finalPool.length)];
+            if (nextM === appState.sightTargetMidi && finalPool.length > 1) {
+                nextM = finalPool[(finalPool.indexOf(nextM) + 1) % finalPool.length];
+            }
+
+            appState.sightTargetMidi = nextM;
+            appState.sightClef = clef;
+            drawStaffSVG(nextM, clef);
+        }
+
+        function drawStaffSVG(midi, clef) {
+            const svg = document.getElementById('staff-svg');
+            // Tính bước diatonic so với C4 (60)
+            const diatonicMap = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+            const oct = Math.floor(midi / 12) - 1;
+            const stepFromC4 = (oct - 4) * 7 + (diatonicMap[midi % 12] ?? 0);
+
+            // Dòng kẻ dưới cùng của khóa Sol là E4 (step = 2) -> y = 150
+            // Dòng kẻ trên cùng của khóa Fa là A3 (step = -2) -> y = 70
+            let noteY = 150;
+            if (clef === 'treble') {
+                noteY = 150 - (stepFromC4 - 2) * 10;
+            } else {
+                noteY = 70 - (stepFromC4 - (-2)) * 10;
+            }
+
+            let linesHtml = '';
+            for (let i = 0; i < 5; i++) {
+                const y = 70 + i * 20;
+                linesHtml += `<line x1="70" y1="${y}" x2="530" y2="${y}" stroke="#64748b" stroke-width="2" />`;
+            }
+
+            // Dòng kẻ phụ nếu nốt là C4 (60)
+            let ledgerHtml = '';
+            if ((clef === 'treble' && midi === 60) || (clef === 'bass' && midi === 60)) {
+                ledgerHtml += `<line x1="285" y1="${noteY}" x2="335" y2="${noteY}" stroke="#94a3b8" stroke-width="2.5" />`;
+            }
+
+            const clefSymbol = clef === 'treble' ? '𝄞' : '𝄢';
+            const clefY = clef === 'treble' ? 148 : 132;
+            const stemUp = noteY >= 110;
+            const stemX = stemUp ? 321 : 299;
+            const stemY2 = stemUp ? noteY - 45 : noteY + 45;
+
+            svg.innerHTML = `
+                ${linesHtml}
+                <text x="90" y="${clefY}" fill="#38bdf8" font-size="88" font-family="serif">${clefSymbol}</text>
+                ${ledgerHtml}
+                <ellipse cx="310" cy="${noteY}" rx="12" ry="9" transform="rotate(-15 310 ${noteY})" fill="#f8fafc" />
+                <line x1="${stemX}" y1="${noteY}" x2="${stemX}" y2="${stemY2}" stroke="#f8fafc" stroke-width="2.5" />
+            `;
+        }
+
+        function handleSightNoteHit(midi) {
+            appState.attempts++;
+            const fb = document.getElementById('sight-feedback');
+            if (midi === appState.sightTargetMidi) {
+                appState.hits++;
+                appState.combo++;
+                appState.score += 50 + appState.combo * 5;
+                fb.textContent = `✅ Chính xác! Đó là nốt ${midiToName(midi)}`;
+                fb.className = 'mt-2 text-sm font-bold text-emerald-400 h-6';
+                updateHUD();
+                setTimeout(nextSightReadingNote, 280);
+            } else {
+                appState.combo = 0;
+                fb.textContent = `❌ Bạn vừa bấm ${midiToName(midi)} — Hãy thử lại!`;
+                fb.className = 'mt-2 text-sm font-bold text-rose-400 h-6';
+                updateHUD();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 11. LOGIC TAB 3: LUYỆN HỢP ÂM & ÂM GIAI
+         * ============================================================================
+         */
+        function buildChordSelectorGrid() {
+            const grid = document.getElementById('chord-selector-grid');
+            grid.innerHTML = CHORD_EXERCISES.map((item, idx) => `
+                <button data-idx="${idx}" class="chord-pick-btn px-2.5 py-2 rounded-xl text-xs font-bold border transition ${
+                    idx === appState.chordIndex
+                        ? 'bg-cyan-600 border-cyan-400 text-white'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                }">
+                    ${item.id}
+                </button>
+            `).join('');
+
+            grid.querySelectorAll('.chord-pick-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    appState.chordIndex = parseInt(btn.dataset.idx, 10);
+                    appState.scaleStep = 0;
+                    buildChordSelectorGrid();
+                    highlightCurrentChordExercise();
+                });
+            });
+        }
+
+        function highlightCurrentChordExercise() {
+            clearKeyHints();
+            const ex = CHORD_EXERCISES[appState.chordIndex];
+            document.getElementById('chord-type-badge').textContent = ex.type;
+            document.getElementById('chord-target-title').textContent = ex.name;
+            document.getElementById('chord-target-notes').textContent = ex.notes.map(midiToName).join(' – ');
+
+            if (ex.mode === 'chord') {
+                ex.notes.forEach(m => {
+                    const el = appState.keyElements.get(m);
+                    if (el) el.classList.add('hint');
+                });
+                document.getElementById('chord-progress-text').textContent =
+                    'Giữ đồng thời tất cả các phím sáng vàng trên đàn';
+            } else {
+                const targetM = ex.notes[appState.scaleStep];
+                const el = appState.keyElements.get(targetM);
+                if (el) el.classList.add('hint');
+                document.getElementById('chord-progress-text').textContent =
+                    `Bước ${appState.scaleStep + 1}/${ex.notes.length}: Bấm nốt ${midiToName(targetM)}`;
+            }
+        }
+
+        function handleChordNoteHit(midi) {
+            const ex = CHORD_EXERCISES[appState.chordIndex];
+            if (ex.mode === 'chord') {
+                const allPressed = ex.notes.every(m => appState.pressedKeys.has(m));
+                if (allPressed) {
+                    appState.score += 120;
+                    appState.combo++;
+                    appState.hits++;
+                    appState.attempts++;
+                    updateHUD();
+                    showToast(`🎉 Tuyệt vời! Bạn đã bấm chuẩn ${ex.name}`, 'success');
+                    setTimeout(() => {
+                        appState.chordIndex = (appState.chordIndex + 1) % CHORD_EXERCISES.length;
+                        appState.scaleStep = 0;
+                        buildChordSelectorGrid();
+                        highlightCurrentChordExercise();
+                    }, 550);
+                }
+            } else {
+                const expected = ex.notes[appState.scaleStep];
+                if (midi === expected) {
+                    appState.scaleStep++;
+                    if (appState.scaleStep >= ex.notes.length) {
+                        appState.score += 150;
+                        appState.combo++;
+                        appState.hits++;
+                        appState.attempts++;
+                        updateHUD();
+                        showToast(`🔥 Hoàn thành chạy gam ${ex.name}!`, 'success');
+                        appState.chordIndex = (appState.chordIndex + 1) % CHORD_EXERCISES.length;
+                        appState.scaleStep = 0;
+                        buildChordSelectorGrid();
+                    }
+                    highlightCurrentChordExercise();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 12. LOGIC TAB 4: NHẬN DIỆN HỢP ÂM & VISUALIZER SÓNG ÂM
+         * ============================================================================
+         */
+        function updateChordDetector() {
+            const notes = Array.from(appState.pressedKeys).sort((a, b) => a - b);
+            const nameEl = document.getElementById('detected-chord-name');
+            const listEl = document.getElementById('detected-notes-list');
+
+            if (notes.length === 0) {
+                nameEl.textContent = '---';
+                listEl.textContent = 'Chưa có phím nào được nhấn';
+                return;
+            }
+
+            listEl.textContent = notes.map(midiToName).join(' • ');
+
+            if (notes.length === 1) {
+                nameEl.textContent = midiToName(notes[0]);
+                return;
+            }
+
+            const pitchClasses = [...new Set(notes.map(m => m % 12))];
+            const patterns = [
+                { suffix: ' Major', intervals: [0, 4, 7] },
+                { suffix: ' Minor', intervals: [0, 3, 7] },
+                { suffix: '7', intervals: [0, 4, 7, 10] },
+                { suffix: 'maj7', intervals: [0, 4, 7, 11] },
+                { suffix: 'm7', intervals: [0, 3, 7, 10] },
+                { suffix: 'sus4', intervals: [0, 5, 7] },
+                { suffix: 'sus2', intervals: [0, 2, 7] },
+                { suffix: 'dim', intervals: [0, 3, 6] }
+            ];
+
+            for (const root of pitchClasses) {
+                const rel = pitchClasses.map(pc => (pc - root + 12) % 12);
+                for (const pat of patterns) {
+                    if (pat.intervals.every(iv => rel.includes(iv)) && rel.length === pat.intervals.length) {
+                        nameEl.textContent = `${NOTE_NAMES[root]}${pat.suffix}`;
+                        return;
+                    }
+                }
+            }
+            nameEl.textContent = `${midiToName(notes[0])} (Tổ hợp ${notes.length} nốt)`;
+        }
+
+        function renderAudioVisualizer() {
+            if (appState.tab !== 'free') return;
+            const canvas = document.getElementById('visualizer-canvas');
+            if (!canvas) return;
+            if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+            }
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            if (!synth.analyser) {
+                ctx.strokeStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.moveTo(0, H / 2);
+                ctx.lineTo(W, H / 2);
+                ctx.stroke();
+                return;
+            }
+
+            const data = new Uint8Array(synth.analyser.frequencyBinCount);
+            synth.analyser.getByteFrequencyData(data);
+            const barW = (W / data.length) * 2.2;
+            let x = 0;
+            for (let i = 0; i < data.length; i++) {
+                const v = data[i] / 255;
+                const barH = v * H * 0.9;
+                ctx.fillStyle = `rgba(34, 211, 238, ${0.25 + v * 0.75})`;
+                ctx.fillRect(x, H - barH, Math.max(2, barW - 1), barH);
+                x += barW;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 13. KẾT NỐI WEB MIDI API (NHẬN TÍN HIỆU BLUETOOTH / USB PIANO)
+         * ============================================================================
+         */
+        let midiAccessObj = null;
+
+        async function setupWebMIDI() {
+            const select = document.getElementById('midi-device-select');
+            const badge = document.getElementById('midi-badge');
+            const dot = document.getElementById('midi-dot');
+            const statusText = document.getElementById('midi-status-text');
+
+            if (!navigator.requestMIDIAccess) {
+                statusText.textContent = 'Trình duyệt không hỗ trợ Web MIDI';
+                return;
+            }
+
+            try {
+                midiAccessObj = await navigator.requestMIDIAccess({ sysex: false });
+                const refreshInputs = () => {
+                    const inputs = Array.from(midiAccessObj.inputs.values());
+                    if (inputs.length === 0) {
+                        select.innerHTML = `<option value="">-- Chưa tìm thấy đàn MIDI --</option>`;
+                        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                        statusText.textContent = 'Chưa kết nối đàn MIDI';
+                        return;
+                    }
+
+                    select.innerHTML = inputs.map(inp =>
+                        `<option value="${inp.id}">${inp.name || 'Thiết bị MIDI'}</option>`
+                    ).join('');
+
+                    inputs.forEach(inp => {
+                        inp.onmidimessage = handleIncomingMidiMessage;
+                    });
+
+                    badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    statusText.textContent = `Đã nối: ${inputs[0].name}`;
+                };
+
+                refreshInputs();
+                midiAccessObj.onstatechange = refreshInputs;
+            } catch (err) {
+                statusText.textContent = 'Cần cấp quyền MIDI trên trình duyệt';
+            }
+        }
+
+        function handleIncomingMidiMessage(event) {
+            const [status, data1, data2] = event.data;
+            const cmd = status & 0xf0;
+
+            if (cmd === 0x90 && data2 > 0) {
+                triggerNoteOn(data1, data2, 'midi');
+            } else if (cmd === 0x80 || (cmd === 0x90 && data2 === 0)) {
+                triggerNoteOff(data1);
+            } else if (cmd === 0xb0 && data1 === 64) {
+                // Pedal Sustain (CC 64)
+                synth.setSustain(data2 >= 64);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 14. GẮN SỰ KIỆN GIAO DIỆN & VÒNG LẶP ANIMATION CHÍNH
+         * ============================================================================
+         */
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+                warning: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+                info: 'bg-slate-900/95 border-cyan-500/60 text-cyan-200'
+            };
+            el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl backdrop-blur-md transition-opacity duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        function switchTab(tabName) {
+            appState.tab = tabName;
+            appState.isPlaying = false;
+            clearKeyHints();
+            document.getElementById('wait-banner').classList.add('hidden');
+            document.getElementById('btn-start-icon').textContent = '▶';
+            document.getElementById('btn-start-label').textContent = 'Bắt đầu';
+
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.className = active
+                    ? 'mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-cyan-600 text-white shadow-md shadow-cyan-600/25 transition'
+                    : 'mode-tab px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition';
+            });
+
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            if (tabName === 'sight') nextSightReadingNote();
+            if (tabName === 'chords') {
+                buildChordSelectorGrid();
+                highlightCurrentChordExercise();
+            }
+        }
+
+        function bindAllEvents() {
+            // Chuyển Tab
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // Header Controls
+            document.getElementById('btn-refresh-midi').addEventListener('click', () => {
+                setupWebMIDI();
+                showToast('↻ Đang quét lại thiết bị MIDI...', 'info');
+            });
+            document.getElementById('btn-bt-guide').addEventListener('click', () => {
+                document.getElementById('bt-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-close-bt').addEventListener('click', () => {
+                document.getElementById('bt-modal').classList.add('hidden');
+            });
+
+            document.getElementById('voice-select').addEventListener('change', (e) => {
+                synth.voice = e.target.value;
+                synth.noteOn(60, 85);
+                setTimeout(() => synth.noteOff(60), 280);
+            });
+
+            document.getElementById('key-range-select').addEventListener('change', (e) => {
+                appState.keyCount = parseInt(e.target.value, 10);
+                renderPianoKeyboard();
+                if (appState.tab === 'sight') nextSightReadingNote();
+            });
+
+            document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+                appState.showLabels = !appState.showLabels;
+                e.currentTarget.textContent = appState.showLabels ? '🏷️ Tên Nốt: BẬT' : '🏷️ Tên Nốt: TẮT';
+                renderPianoKeyboard();
+            });
+
+            document.getElementById('btn-toggle-audio').addEventListener('click', (e) => {
+                synth.enabled = !synth.enabled;
+                e.currentTarget.textContent = synth.enabled ? '🔊 Tiếng Web: BẬT' : '🔇 Tiếng Web: TẮT';
+                e.currentTarget.className = synth.enabled
+                    ? 'px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition'
+                    : 'px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold transition';
+            });
+
+            // Tab 1: Falling Notes Controls
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.cat-btn').forEach(b => {
+                        b.className = 'cat-btn px-2 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'cat-btn px-2 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition';
+                    appState.category = btn.dataset.cat;
+                    populateSongDropdown();
+                    appState.isPlaying = false;
+                    document.getElementById('btn-start-icon').textContent = '▶';
+                    document.getElementById('btn-start-label').textContent = 'Bắt đầu';
+                    prepareSongRuntime();
+                });
+            });
+
+            document.getElementById('song-select').addEventListener('change', (e) => {
+                appState.songKey = e.target.value;
+                appState.isPlaying = false;
+                document.getElementById('btn-start-icon').textContent = '▶';
+                document.getElementById('btn-start-label').textContent = 'Bắt đầu';
+                prepareSongRuntime();
+            });
+
+            document.getElementById('btn-submode-wait').addEventListener('click', () => {
+                appState.subMode = 'wait';
+                document.getElementById('btn-submode-wait').className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition';
+                document.getElementById('btn-submode-rhythm').className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+            });
+
+            document.getElementById('btn-submode-rhythm').addEventListener('click', () => {
+                appState.subMode = 'rhythm';
+                document.getElementById('btn-submode-rhythm').className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition';
+                document.getElementById('btn-submode-wait').className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+                document.getElementById('wait-banner').classList.add('hidden');
+                clearKeyHints();
+            });
+
+            document.getElementById('hand-select').addEventListener('change', (e) => {
+                appState.handFilter = e.target.value;
+                prepareSongRuntime();
+            });
+
+            document.getElementById('tempo-slider').addEventListener('input', (e) => {
+                appState.tempoMult = parseInt(e.target.value, 10) / 100;
+                document.getElementById('tempo-val').textContent = `${e.target.value}%`;
+            });
+
+            document.getElementById('btn-demo-play').addEventListener('click', () => {
+                appState.demoMode = !appState.demoMode;
+                const btn = document.getElementById('btn-demo-play');
+                const txt = document.getElementById('demo-text');
+                if (appState.demoMode) {
+                    btn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/60 text-amber-200 text-xs font-semibold transition flex items-center gap-1';
+                    txt.textContent = 'Nghe Mẫu: BẬT';
+                    if (!appState.isPlaying) {
+                        prepareSongRuntime();
+                        appState.isPlaying = true;
+                        document.getElementById('btn-start-icon').textContent = '⏸';
+                        document.getElementById('btn-start-label').textContent = 'Tạm dừng';
+                    }
+                } else {
+                    btn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold transition flex items-center gap-1';
+                    txt.textContent = 'Nghe Mẫu: TẮT';
+                }
+            });
+
+            document.getElementById('btn-loop-toggle').addEventListener('click', () => {
+                appState.loopMode = !appState.loopMode;
+                const btn = document.getElementById('btn-loop-toggle');
+                const txt = document.getElementById('loop-text');
+                btn.className = appState.loopMode
+                    ? 'px-2.5 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 text-xs font-semibold transition flex items-center gap-1'
+                    : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition flex items-center gap-1';
+                txt.textContent = appState.loopMode ? 'Lặp: BẬT' : 'Lặp: TẮT';
+            });
+
+            document.getElementById('btn-start-song').addEventListener('click', () => {
+                synth.ensureContext();
+                if (!appState.isPlaying) {
+                    const endBeat = Math.max(...appState.runtimeNotes.map(n => n.startBeat + n.duration), 0);
+                    if (appState.songBeat > endBeat) prepareSongRuntime();
+                    appState.isPlaying = true;
+                    document.getElementById('btn-start-icon').textContent = '⏸';
+                    document.getElementById('btn-start-label').textContent = 'Tạm dừng';
+                } else {
+                    appState.isPlaying = false;
+                    document.getElementById('btn-start-icon').textContent = '▶';
+                    document.getElementById('btn-start-label').textContent = 'Tiếp tục';
+                }
+            });
+
+            document.getElementById('btn-reset-song').addEventListener('click', () => {
+                appState.isPlaying = false;
+                appState.score = 0; appState.combo = 0; appState.hits = 0; appState.attempts = 0;
+                updateHUD();
+                prepareSongRuntime();
+                document.getElementById('wait-banner').classList.add('hidden');
+                document.getElementById('btn-start-icon').textContent = '▶';
+                document.getElementById('btn-start-label').textContent = 'Bắt đầu';
+            });
+
+            // Modal Nhập Bài Mới / File .MID
+            const importModal = document.getElementById('import-modal');
+            document.getElementById('btn-open-import').addEventListener('click', () => importModal.classList.remove('hidden'));
+            document.getElementById('btn-close-import').addEventListener('click', () => importModal.classList.add('hidden'));
+
+            const tabMid = document.getElementById('tab-import-mid');
+            const tabTxt = document.getElementById('tab-import-text');
+            tabMid.addEventListener('click', () => {
+                tabMid.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-fuchsia-600 text-white transition';
+                tabTxt.className = 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+                document.getElementById('panel-import-mid').classList.remove('hidden');
+                document.getElementById('panel-import-text').classList.add('hidden');
+            });
+            tabTxt.addEventListener('click', () => {
+                tabTxt.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-fuchsia-600 text-white transition';
+                tabMid.className = 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+                document.getElementById('panel-import-text').classList.remove('hidden');
+                document.getElementById('panel-import-mid').classList.add('hidden');
+            });
+
+            const dropzone = document.getElementById('midi-dropzone');
+            const fileInput = document.getElementById('midi-file-input');
+            dropzone.addEventListener('click', () => fileInput.click());
+            dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-fuchsia-400'); });
+            dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-fuchsia-400'));
+            dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('border-fuchsia-400');
+                if (e.dataTransfer.files[0]) handleMidiFileUpload(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files[0]) handleMidiFileUpload(e.target.files[0]);
+            });
+
+            function handleMidiFileUpload(file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const songObj = parseStandardMidi(ev.target.result, file.name);
+                        const key = `custom_${Date.now()}`;
+                        persistCustomSong(key, songObj);
+                        appState.category = 'all';
+                        appState.songKey = key;
+                        populateSongDropdown();
+                        prepareSongRuntime();
+                        importModal.classList.add('hidden');
+                        showToast(`🎉 Đã nạp file MIDI: ${songObj.title}`, 'success');
+                    } catch (err) {
+                        showToast(`❌ ${err.message}`, 'warning');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+
+            document.getElementById('btn-fill-sample').addEventListener('click', () => {
+                document.getElementById('custom-title').value = 'Cắt Đôi Nỗi Sầu (Điệp Khúc)';
+                document.getElementById('custom-bpm').value = '118';
+                document.getElementById('custom-notes').value =
+                    'E5+A3:0.5 E5:0.5 D5:0.5 C5:0.5 B4+E3:1 A4:1 C5+F3:0.5 C5:0.5 B4:0.5 A4:0.5 G4+G3:1 E4:1 A4+A3:2';
+            });
+
+            document.getElementById('btn-save-custom').addEventListener('click', () => {
+                try {
+                    const title = document.getElementById('custom-title').value.trim();
+                    const bpm = document.getElementById('custom-bpm').value;
+                    const raw = document.getElementById('custom-notes').value;
+                    const songObj = parseTextNotes(title, bpm, raw);
+                    const key = `custom_${Date.now()}`;
+                    persistCustomSong(key, songObj);
+                    appState.category = 'all';
+                    appState.songKey = key;
+                    populateSongDropdown();
+                    prepareSongRuntime();
+                    importModal.classList.add('hidden');
+                    showToast(`💾 Đã lưu "${songObj.title}" vào Nhạc Của Tôi!`, 'success');
+                } catch (err) {
+                    showToast(`❌ ${err.message}`, 'warning');
+                }
+            });
+
+            // Tab 2: Sight Reading Controls
+            document.getElementById('sight-level-select').addEventListener('change', nextSightReadingNote);
+            document.getElementById('btn-sight-hint').addEventListener('click', () => {
+                clearKeyHints();
+                const el = appState.keyElements.get(appState.sightTargetMidi);
+                if (el) el.classList.add('hint');
+            });
+
+            // Tab 3: Chords Controls
+            document.getElementById('btn-listen-chord').addEventListener('click', () => {
+                const ex = CHORD_EXERCISES[appState.chordIndex];
+                ex.notes.forEach((m, i) => {
+                    const delay = ex.mode === 'scale' ? i * 240 : i * 60;
+                    setTimeout(() => {
+                        synth.noteOn(m, 88);
+                        setTimeout(() => synth.noteOff(m), 500);
+                    }, delay);
+                });
+            });
+            document.getElementById('btn-next-chord').addEventListener('click', () => {
+                appState.chordIndex = (appState.chordIndex + 1) % CHORD_EXERCISES.length;
+                appState.scaleStep = 0;
+                buildChordSelectorGrid();
+                highlightCurrentChordExercise();
+            });
+
+            // Tab 4: Recorder Controls
+            document.getElementById('btn-record-toggle').addEventListener('click', () => {
+                appState.isRecording = !appState.isRecording;
+                const dot = document.getElementById('record-dot');
+                const txt = document.getElementById('record-text');
+                const playBtn = document.getElementById('btn-play-recording');
+                if (appState.isRecording) {
+                    appState.recordedEvents = [];
+                    appState.recStartTime = performance.now();
+                    document.getElementById('rec-count').textContent = '0';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                    txt.textContent = 'Dừng Thu';
+                    playBtn.disabled = true;
+                } else {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                    txt.textContent = 'Thu Âm';
+                    playBtn.disabled = appState.recordedEvents.length === 0;
+                }
+            });
+
+            document.getElementById('btn-play-recording').addEventListener('click', () => {
+                if (!appState.recordedEvents.length) return;
+                showToast('▶ Đang phát lại bản thu âm...', 'info');
+                appState.recordedEvents.forEach(ev => {
+                    setTimeout(() => {
+                        if (ev.type === 'on') {
+                            synth.noteOn(ev.midi, ev.velocity);
+                            const el = appState.keyElements.get(ev.midi);
+                            if (el) el.classList.add('active');
+                        } else {
+                            synth.noteOff(ev.midi);
+                            const el = appState.keyElements.get(ev.midi);
+                            if (el) el.classList.remove('active');
+                        }
+                    }, ev.time);
+                });
+            });
+
+            // Phím tắt bàn phím máy tính (A, W, S, E, D, F...)
+            window.addEventListener('keydown', (e) => {
+                if (e.repeat || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+                const midi = PC_KEY_MAP[e.key.toLowerCase()];
+                if (midi !== undefined) {
+                    triggerNoteOn(midi, 95, 'keyboard');
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                const midi = PC_KEY_MAP[e.key.toLowerCase()];
+                if (midi !== undefined) {
+                    triggerNoteOff(midi);
+                }
+            });
+        }
+
+        let lastTime = performance.now();
+        function mainAnimationLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            updateFallingLoop(dt);
+            renderFallingCanvas(dt);
+            renderAudioVisualizer();
+
+            requestAnimationFrame(mainAnimationLoop);
+        }
+
+        window.onload = () => {
+            renderPianoKeyboard();
+            populateSongDropdown();
+            prepareSongRuntime();
+            bindAllEvents();
+            setupWebMIDI();
+            requestAnimationFrame(mainAnimationLoop);
+        };
+    </script>
+</body>
+</html>
